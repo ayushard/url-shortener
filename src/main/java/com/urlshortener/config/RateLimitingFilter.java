@@ -19,9 +19,17 @@ import java.util.concurrent.ConcurrentHashMap;
 public class RateLimitingFilter extends OncePerRequestFilter {
 
     private final Map<String, Bucket> cache = new ConcurrentHashMap<>();
+    private final RateLimitProperties rateLimitProperties;
+
+    public RateLimitingFilter(RateLimitProperties rateLimitProperties) {
+        this.rateLimitProperties = rateLimitProperties;
+    }
 
     private Bucket createNewBucket() {
-        Bandwidth limit = Bandwidth.builder().capacity(10).refillGreedy(10, Duration.ofMinutes(1)).build();
+        Bandwidth limit = Bandwidth.builder()
+                .capacity(rateLimitProperties.capacity())
+                .refillGreedy(rateLimitProperties.refillTokens(), Duration.ofMinutes(rateLimitProperties.refillDurationMinutes()))
+                .build();
         return Bucket.builder().addLimit(limit).build();
     }
 
@@ -35,7 +43,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
             if (!bucket.tryConsume(1)) {
                 response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-                response.getWriter().write("Too many requests. Limit is 10 requests per minute.");
+                response.getWriter().write("Too many requests. Please try again later.");
                 return;
             }
         }

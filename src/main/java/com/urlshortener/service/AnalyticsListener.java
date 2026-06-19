@@ -18,7 +18,7 @@ public class AnalyticsListener {
     private final AnalyticsEventRepository analyticsRepository;
     private final UrlRepository urlRepository;
 
-    @Async
+    @Async("analyticsTaskExecutor")
     @EventListener
     @Transactional
     public void handleAnalyticsEvent(AnalyticsEventDTO eventDTO) {
@@ -31,9 +31,7 @@ public class AnalyticsListener {
                     .referrer(eventDTO.getReferrer())
                     .build();
             analyticsRepository.save(event);
-
-            url.setClickCount(url.getClickCount() + 1);
-            urlRepository.save(url);
+            urlRepository.incrementClickCount(url.getId());
         }
     }
 }

@@ -21,6 +21,7 @@ public class UrlService {
     private final SequenceGeneratorService sequenceGeneratorService;
     private final Base62Encoder base62Encoder;
     private final UserRepository userRepository;
+    private final RedirectService redirectService;
 
     @Transactional
     public UrlResponse createUrl(UrlRequest request, String username) {
@@ -80,12 +81,14 @@ public class UrlService {
     @Transactional
     public void deleteUrl(UUID id, String username) {
         Url url = getUrlIfOwned(id, username);
+        redirectService.invalidateCache(url.getShortCode());
         urlRepository.delete(url);
     }
 
     @Transactional
     public UrlResponse updateUrl(UUID id, UrlRequest request, String username) {
         Url url = getUrlIfOwned(id, username);
+        String oldShortCode = url.getShortCode();
         
         if (request.getCustomAlias() != null && !request.getCustomAlias().isEmpty() && !request.getCustomAlias().equals(url.getCustomAlias())) {
             if (urlRepository.existsByCustomAlias(request.getCustomAlias())) {
@@ -103,11 +106,13 @@ public class UrlService {
         }
         
         Url savedUrl = urlRepository.save(url);
+        redirectService.invalidateCache(oldShortCode);
+        redirectService.invalidateCache(savedUrl.getShortCode());
         return mapToResponse(savedUrl);
     }
     
     private Url getUrlIfOwned(UUID id, String username) {
-        Url url = urlRepository.findById(id)
+        Url url = urlRepository.findByIdWithUser(id)
                 .orElseThrow(() -> new IllegalArgumentException("Url not found"));
         if (!url.getUser().getUsername().equals(username)) {
             throw new IllegalArgumentException("Not authorized to modify this URL");
