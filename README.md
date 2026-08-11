@@ -75,9 +75,11 @@ Swagger/OpenAPI provides interactive API exploration, while Spring Boot Actuator
 - Redis
 - Flyway
 - Bucket4j
+- REST Assured
 - Testcontainers
 - Swagger / OpenAPI
 - Spring Boot Actuator
+- GitHub Actions
 
 ## Architecture Overview
 
@@ -279,6 +281,7 @@ curl -X GET http://localhost:8080/api/analytics/{urlId} \
 The repository includes:
 
 - a Base62 encoder unit test
+- backend hardening integration tests for cache invalidation and concurrency-safe analytics updates
 - Testcontainers-based integration bootstrapping for PostgreSQL and Redis
 - REST Assured API coverage for authentication, URL management, redirects, analytics, authorization, and rate limiting
 - end-to-end workflow coverage across register, login, create, redirect, and analytics flows
@@ -309,6 +312,8 @@ The project includes a professional automated testing layer designed to validate
 - redirect behavior and `Location` header verification
 - analytics collection after redirects
 - Redis-backed cache population and invalidation behavior
+- cache invalidation after URL update and delete operations
+- concurrency-safe click count verification for async analytics processing
 - Bucket4j rate limiting using the application's configured limit
 - end-to-end API workflow coverage
 
@@ -344,6 +349,25 @@ The repository includes a GitHub Actions workflow at `.github/workflows/tests.ym
 - `push`
 - `pull_request`
 
+The workflow:
+
+- checks out the repository
+- sets up Java 21 with Maven dependency caching
+- makes the Maven wrapper executable on Linux runners
+- runs the full suite with `./mvnw test`
+
+Because the integration tests use Testcontainers, Docker availability is required both locally and in CI.
+
+## Performance and Hardening Updates
+
+Recent backend hardening changes included:
+
+- Redis cache invalidation wired into URL update and delete flows
+- atomic database-side click count increments to avoid lost updates under concurrent redirects
+- explicit async executor configuration for analytics event processing
+- production-safe runtime tuning for datasource pooling, Redis timeouts, and Tomcat threads
+- SQL logging disabled by default and `spring.jpa.open-in-view` disabled for safer backend behavior
+
 ## Implementation Notes and Current Gaps
 
 To keep this README accurate, the following limitations are worth calling out:
@@ -351,7 +375,8 @@ To keep this README accurate, the following limitations are worth calling out:
 - There is no dedicated frontend UI yet; this repository currently exposes a backend API plus Swagger UI.
 - The top URLs endpoint exists, but it returns overall top URLs by click count rather than top URLs limited to the last 7 days.
 - Rate limiting is in-memory and instance-local, so it is not yet distributed across multiple application replicas.
-- Test coverage is still light compared to the full feature surface.
+- Invalid or expired JWT handling currently reflects the existing filter behavior and is covered by tests as implemented today.
+- The test suite depends on Docker/Testcontainers, so `mvn test` will fail if Docker is not running or reachable.
 
 ## Documentation and Observability
 
@@ -366,5 +391,5 @@ Natural next steps for this project include:
 - adding a frontend interface for end users
 - strengthening test coverage across auth, redirects, caching, and analytics
 - making rate limiting distributed through Redis or another shared store
-- wiring cache invalidation into all URL mutation flows
 - expanding analytics windows and aggregation options
+- improving invalid and expired JWT error handling to return cleaner client-facing responses
