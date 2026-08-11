@@ -280,12 +280,69 @@ The repository includes:
 
 - a Base62 encoder unit test
 - Testcontainers-based integration bootstrapping for PostgreSQL and Redis
+- REST Assured API coverage for authentication, URL management, redirects, analytics, authorization, and rate limiting
+- end-to-end workflow coverage across register, login, create, redirect, and analytics flows
 
 To run tests:
 
 ```bash
 ./mvnw test
 ```
+
+## Automated Testing
+
+The project includes a professional automated testing layer designed to validate real application behavior without relying on local database or Redis installations.
+
+### Test Stack
+
+- JUnit 5 for test execution
+- REST Assured for HTTP API automation
+- Spring Boot test support for application-context testing
+- Testcontainers for PostgreSQL and Redis integration environments
+
+### What Is Covered
+
+- authentication and JWT-based access control
+- positive and negative registration/login scenarios
+- protected endpoint access with and without authentication
+- URL creation, retrieval, update, and deletion
+- redirect behavior and `Location` header verification
+- analytics collection after redirects
+- Redis-backed cache population and invalidation behavior
+- Bucket4j rate limiting using the application's configured limit
+- end-to-end API workflow coverage
+
+### Integration Environment
+
+Tests start:
+
+- a PostgreSQL Testcontainer
+- a Redis Testcontainer
+- the Spring Boot test context with Flyway migrations applied automatically
+
+This means the suite does not depend on your local PostgreSQL or Redis setup.
+
+### Running Tests Locally
+
+Prerequisites:
+
+- Java 21
+- Docker running locally, because Testcontainers needs access to Docker
+
+Then run:
+
+```bash
+./mvnw test
+```
+
+If the Maven wrapper is not available in your shell environment, `mvn test` works as well when Maven is installed locally.
+
+### CI
+
+The repository includes a GitHub Actions workflow at `.github/workflows/tests.yml` that runs the complete automated test suite on:
+
+- `push`
+- `pull_request`
 
 ## Implementation Notes and Current Gaps
 
@@ -294,7 +351,6 @@ To keep this README accurate, the following limitations are worth calling out:
 - There is no dedicated frontend UI yet; this repository currently exposes a backend API plus Swagger UI.
 - The top URLs endpoint exists, but it returns overall top URLs by click count rather than top URLs limited to the last 7 days.
 - Rate limiting is in-memory and instance-local, so it is not yet distributed across multiple application replicas.
-- Cache invalidation support exists in the redirect service, but update and delete flows do not fully wire that invalidation into Redis yet.
 - Test coverage is still light compared to the full feature surface.
 
 ## Documentation and Observability
